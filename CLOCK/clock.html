@@ -1,0 +1,1043 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Clock &amp; Alarm Widget with Sound &amp; Days</title>
+  <style>
+    :root {
+      --bg-light: #f0f0f3;
+      --bg-dark: #121212;
+      --text-light: #121212;
+      --text-dark: #e0e0e0;
+      --accent-light: #007bff;
+      --accent-dark: #3399ff;
+      --clock-bg-light: #ffffff;
+      --clock-bg-dark: #1f1f1f;
+      --clock-border-light: #ccc;
+      --clock-border-dark: #444;
+      --alarm-bg-light: #fafafa;
+      --alarm-bg-dark: #222;
+      --alarm-border-light: #ddd;
+      --alarm-border-dark: #555;
+      --alarm-accent-light: #3399ff;
+      --alarm-accent-dark: #66b3ff;
+      --alarm-toggle-bg-light: #ccc;
+      --alarm-toggle-bg-dark: #444;
+      --overlay-bg: rgba(0, 0, 0, 0.7);
+    }
+
+    body {
+      margin: 0;
+      padding: 0;
+      font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+      background-color: var(--bg-light);
+      color: var(--text-light);
+      height: 100vh;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      transition: background-color 0.5s ease, color 0.5s ease;
+      user-select: none;
+      -webkit-font-smoothing: antialiased;
+      -moz-osx-font-smoothing: grayscale;
+    }
+
+    body.dark {
+      background-color: var(--bg-dark);
+      color: var(--text-dark);
+    }
+
+    .root-container {
+      display: flex;
+      gap: 30px;
+      max-width: 900px;
+      width: 100%;
+      padding: 20px;
+    }
+
+    .clock-container {
+      flex: 1 1 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 10px;
+      padding: 20px;
+      border-radius: 15px;
+      box-shadow: 0 12px 40px rgba(0,0,0,0.1);
+      background-color: var(--clock-bg-light);
+      transition: background-color 0.5s ease, box-shadow 0.5s ease;
+      min-width: 320px;
+    }
+    body.dark .clock-container {
+      background-color: var(--clock-bg-dark);
+      box-shadow: 0 12px 40px rgba(0,0,0,0.6);
+    }
+
+    .date-display {
+      font-size: 1.3rem;
+      font-weight: 600;
+      user-select: none;
+      color: var(--accent-light);
+    }
+    body.dark .date-display {
+      color: var(--accent-dark);
+    }
+
+    .analog-clock {
+      position: relative;
+      width: 250px;
+      height: 250px;
+      border: 12px solid var(--clock-border-light);
+      border-radius: 50%;
+      background: radial-gradient(circle at center, var(--clock-bg-light) 0%, #dcdcdc 70%);
+      box-shadow:
+        inset 0 0 10px rgba(0,0,0,0.1),
+        0 8px 15px rgba(0,0,0,0.15);
+      transition: background-color 0.5s ease, border-color 0.5s ease, box-shadow 0.5s ease;
+    }
+    body.dark .analog-clock {
+      border-color: var(--clock-border-dark);
+      background: radial-gradient(circle at center, var(--clock-bg-dark) 0%, #2a2a2a 70%);
+      box-shadow:
+        inset 0 0 20px rgba(0,0,0,0.7),
+        0 8px 30px rgba(0,0,0,0.8);
+    }
+    .clock-center {
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      width: 16px;
+      height: 16px;
+      background-color: var(--accent-light);
+      border-radius: 50%;
+      transform: translate(-50%, -50%);
+      box-shadow: 0 0 8px var(--accent-light);
+      z-index: 10;
+      transition: background-color 0.5s ease, box-shadow 0.5s ease;
+    }
+    body.dark .clock-center {
+      background-color: var(--accent-dark);
+      box-shadow: 0 0 12px var(--accent-dark);
+    }
+    .hand {
+      position: absolute;
+      bottom: 50%;
+      left: 50%;
+      transform-origin: bottom center;
+      transform: translateX(-50%) rotate(0deg);
+      border-radius: 4px;
+      transition: background-color 0.5s ease;
+    }
+    .hand.hour {
+      width: 7px;
+      height: 65px;
+      background-color: var(--accent-light);
+      z-index: 3;
+      box-shadow: 0 0 8px var(--accent-light);
+    }
+    .hand.minute {
+      width: 5px;
+      height: 95px;
+      background-color: var(--accent-light);
+      z-index: 4;
+      box-shadow: 0 0 6px var(--accent-light);
+    }
+    .hand.second {
+      width: 2px;
+      height: 115px;
+      background-color: #ff4d6d;
+      z-index: 5;
+      box-shadow: 0 0 5px #ff4d6d;
+    }
+    body.dark .hand.hour,
+    body.dark .hand.minute {
+      background-color: var(--accent-dark);
+      box-shadow: 0 0 10px var(--accent-dark);
+    }
+    body.dark .hand.second {
+      background-color: #ff758f;
+      box-shadow: 0 0 8px #ff758f;
+    }
+    .ticks {
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+    }
+    .ticks span {
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      width: 4px;
+      height: 16px;
+      background-color: var(--text-light);
+      opacity: 0.7;
+      transform-origin: center bottom;
+      border-radius: 2px;
+      transition: background-color 0.5s ease;
+    }
+    body.dark .ticks span {
+      background-color: var(--text-dark);
+    }
+    .digital-clock {
+      font-size: 2.5rem;
+      font-weight: 600;
+      font-family: 'Courier New', Courier, monospace;
+      letter-spacing: 0.1em;
+      padding: 15px 40px;
+      border-radius: 30px;
+      background-color: var(--clock-bg-light);
+      color: var(--accent-light);
+      box-shadow:
+        0 4px 10px rgba(0,0,0,0.07);
+      user-select: none;
+      transition: background-color 0.5s ease, color 0.5s ease, box-shadow 0.5s ease;
+    }
+    body.dark .digital-clock {
+      background-color: var(--clock-bg-dark);
+      color: var(--accent-dark);
+      box-shadow:
+        0 6px 20px rgba(0,0,0,0.5);
+    }
+    .switch {
+      position: relative;
+      display: inline-block;
+      width: 60px;
+      height: 34px;
+      user-select: none;
+    }
+    .switch input {
+      opacity: 0;
+      width: 0;
+      height: 0;
+    }
+    .slider {
+      position: absolute;
+      cursor: pointer;
+      top: 0; left: 0; right: 0; bottom: 0;
+      background-color: #ccc;
+      transition: .4s;
+      border-radius: 34px;
+      box-shadow: 0 0 10px rgba(0,0,0,0.1);
+    }
+    .slider:before {
+      position: absolute;
+      content: "";
+      height: 26px;
+      width: 26px;
+      left: 4px;
+      bottom: 4px;
+      background-color: white;
+      transition: .4s;
+      border-radius: 50%;
+      box-shadow: 0 2px 5px rgba(0,0,0,0.2);
+    }
+    input:checked + .slider {
+      background-color: var(--accent-light);
+      box-shadow: 0 0 12px var(--accent-light);
+    }
+    input:checked + .slider:before {
+      transform: translateX(26px);
+    }
+    .mode-container {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      font-weight: 600;
+      font-size: 1.1rem;
+      color: var(--text-light);
+      transition: color 0.5s ease;
+      user-select: none;
+    }
+    body.dark .mode-container {
+      color: var(--text-dark);
+    }
+    .volume-container {
+      width: 160px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      user-select: none;
+      font-weight: 600;
+      font-size: 1rem;
+      color: var(--text-light);
+      transition: color 0.5s ease;
+    }
+    body.dark .volume-container {
+      color: var(--text-dark);
+    }
+    .volume-slider {
+      -webkit-appearance: none;
+      appearance: none; /* Added standard property */
+      width: 160px;
+      height: 34px;
+      background: #ccc;
+      border-radius: 34px;
+      position: relative;
+      cursor: pointer;
+      box-shadow: 0 0 10px rgba(0,0,0,0.1);
+    }
+    .volume-slider::-webkit-slider-runnable-track {
+      width: 100%;
+      height: 34px;
+      background: #ccc;
+      border-radius: 34px;
+      box-shadow: inset 0 0 5px rgba(0,0,0,0.1);
+      cursor: pointer;
+    }
+    .volume-slider::-moz-range-track {
+      width: 100%;
+      height: 34px;
+      background: #ccc;
+      border-radius: 34px;
+      box-shadow: inset 0 0 5px rgba(0,0,0,0.1);
+      cursor: pointer;
+    }
+    .volume-slider::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none; /* Added standard property */
+      width: 34px;
+      height: 34px;
+      background: white;
+      border-radius: 50%;
+      box-shadow:
+        0 2px 5px rgba(0,0,0,0.2),
+        0 0 12px rgba(0, 123, 255, 0.6);
+      margin-top: 0;
+      transition: background-color 0.3s ease, box-shadow 0.3s ease;
+      cursor: pointer;
+      position: relative;
+      z-index: 2;
+    }
+    .volume-slider:focus::-webkit-slider-thumb {
+      box-shadow:
+        0 0 8px rgba(0, 123, 255, 0.9),
+        0 0 16px rgba(0, 123, 255, 0.7);
+      background-color: #e6f0ff;
+      outline: none;
+    }
+    .volume-slider::-moz-range-thumb {
+      width: 34px;
+      height: 34px;
+      background: white;
+      border-radius: 50%;
+      box-shadow:
+        0 2px 5px rgba(0,0,0,0.2),
+        0 0 12px rgba(0, 123, 255, 0.6);
+      cursor: pointer;
+      transition: background-color 0.3s ease, box-shadow 0.3s ease;
+      position: relative;
+      z-index: 2;
+    }
+    .volume-slider:focus::-moz-range-thumb {
+      box-shadow:
+        0 0 8px rgba(0, 123, 255, 0.9),
+        0 0 16px rgba(0, 123, 255, 0.7);
+      background-color: #e6f0ff;
+      outline: none;
+    }
+    .alarms-container {
+      flex: 0 0 320px;
+      display: flex;
+      flex-direction: column;
+      background-color: var(--alarm-bg-light);
+      border-radius: 15px;
+      box-shadow: 0 12px 40px rgba(0,0,0,0.1);
+      padding: 20px;
+      color: var(--text-light);
+      transition: background-color 0.5s ease, color 0.5s ease, box-shadow 0.5s ease;
+      max-height: 620px;
+    }
+    body.dark .alarms-container {
+      background-color: var(--alarm-bg-dark);
+      color: var(--text-dark);
+      box-shadow: 0 12px 40px rgba(0,0,0,0.6);
+    }
+    .alarms-header {
+      font-size: 1.8rem;
+      font-weight: 700;
+      margin-bottom: 10px;
+      text-align: center;
+      user-select: none;
+    }
+    .alarms-list {
+      flex-grow: 1;
+      overflow-y: auto;
+      padding-right: 8px;
+      margin-bottom: 15px;
+    }
+    .alarm-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 16px;
+      padding: 12px 20px;
+      border-radius: 12px;
+      background-color: var(--clock-bg-light);
+      box-shadow: 0 2px 6px rgba(0,0,0,0.05);
+      transition: background-color 0.3s ease, box-shadow 0.3s ease;
+      gap: 12px;
+      flex-wrap: nowrap;
+    }
+    body.dark .alarm-item {
+      background-color: var(--clock-bg-dark);
+      box-shadow: 0 2px 12px rgba(0,0,0,0.5);
+    }
+    .alarm-time {
+      font-size: 1.4rem;
+      font-weight: 600;
+      font-family: 'Courier New', Courier, monospace;
+      color: var(--accent-light);
+      user-select: none;
+      width: 70px;
+      text-align: center;
+      flex-shrink: 0;
+    }
+    body.dark .alarm-time {
+      color: var(--accent-dark);
+    }
+    .alarm-days {
+      font-size: 0.8rem;
+      flex-grow: 1;
+      color: var(--text-light);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      user-select: none;
+    }
+    body.dark .alarm-days {
+      color: var(--text-dark);
+    }
+    .alarm-toggle {
+      position: relative;
+      display: inline-block;
+      width: 50px;
+      height: 28px;
+      user-select: none;
+      margin-right: 12px;
+      flex-shrink: 0;
+    }
+    .alarm-toggle input {
+      opacity: 0;
+      width: 0;
+      height: 0;
+    }
+    .alarm-toggle-slider {
+      position: absolute;
+      cursor: pointer;
+      top: 0; left: 0; right: 0; bottom: 0;
+      background-color: var(--alarm-toggle-bg-light);
+      transition: .4s;
+      border-radius: 34px;
+      box-shadow: 0 0 8px rgba(0,0,0,0.1);
+    }
+    .alarm-toggle-slider:before {
+      position: absolute;
+      content: "";
+      height: 22px;
+      width: 22px;
+      left: 4px;
+      bottom: 3px;
+      background-color: white;
+      transition: .4s;
+      border-radius: 50%;
+      box-shadow: 0 1px 4px rgba(0,0,0,0.15);
+    }
+    .alarm-toggle input:checked + .alarm-toggle-slider {
+      background-color: var(--alarm-accent-light);
+      box-shadow: 0 0 14px var(--alarm-accent-light);
+    }
+    .alarm-toggle input:checked + .alarm-toggle-slider:before {
+      transform: translateX(22px);
+    }
+    body.dark .alarm-toggle-slider {
+      background-color: var(--alarm-toggle-bg-dark);
+      box-shadow: 0 0 6px rgba(0,0,0,0.4);
+    }
+    body.dark .alarm-toggle input:checked + .alarm-toggle-slider {
+      background-color: var(--alarm-accent-dark);
+      box-shadow: 0 0 16px var(--alarm-accent-dark);
+    }
+    .alarm-delete-btn {
+      background: none;
+      border: none;
+      cursor: pointer;
+      color: #ff4d6d;
+      font-size: 1.3rem;
+      padding: 0 6px;
+      transition: color 0.3s ease;
+      user-select: none;
+      flex-shrink: 0;
+    }
+    .alarm-delete-btn:hover {
+      color: #ff233d;
+    }
+    .add-alarm-container {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      gap: 16px;
+      align-items: center;
+    }
+    .time-input, .days-input, .sound-select {
+      padding: 12px 16px;
+      border-radius: 12px;
+      border: 1.5px solid var(--alarm-border-light);
+      font-size: 1.1rem;
+      font-family: 'Courier New', Courier, monospace;
+      background-color: var(--clock-bg-light);
+      color: var(--text-light);
+      transition: border-color 0.3s ease, background-color 0.5s ease, color 0.5s ease;
+      outline-offset: 2px;
+      user-select: text;
+      flex: 1 1 120px;
+    }
+    .time-input:focus, .days-input:focus, .sound-select:focus {
+      border-color: var(--alarm-accent-light);
+      box-shadow: 0 0 5px var(--alarm-accent-light);
+    }
+    body.dark .time-input, body.dark .days-input, body.dark .sound-select {
+      border-color: var(--alarm-border-dark);
+      background-color: var(--clock-bg-dark);
+      color: var(--text-dark);
+    }
+    body.dark .time-input:focus, body.dark .days-input:focus, body.dark .sound-select:focus {
+      border-color: var(--alarm-accent-dark);
+      box-shadow: 0 0 6px var(--alarm-accent-dark);
+    }
+    .days-input {
+      display: flex;
+      gap: 6px;
+      flex-wrap: nowrap;
+      justify-content: center;
+    }
+    .day-label {
+      display: flex;
+      align-items: center;
+      cursor: pointer;
+      font-size: 1rem;
+      user-select: none;
+      color: var(--text-light);
+    }
+    body.dark .day-label {
+      color: var(--text-dark);
+    }
+    .day-label input {
+      margin-right: 3px;
+      cursor: pointer;
+    }
+    .add-alarm-btn {
+      flex-shrink: 0;
+      background-color: var(--accent-light);
+      color: white;
+      border: none;
+      font-weight: 700;
+      font-size: 1.2rem;
+      padding: 12px 20px;
+      border-radius: 14px;
+      cursor: pointer;
+      box-shadow: 0 0 10px var(--accent-light);
+      transition: background-color 0.3s ease, box-shadow 0.3s ease;
+      user-select: none;
+      white-space: nowrap;
+    }
+    .add-alarm-btn:hover:not(:disabled) {
+      background-color: #0056cc;
+      box-shadow: 0 0 20px #3399ff;
+    }
+    .add-alarm-btn:disabled {
+      cursor: not-allowed;
+      opacity: 0.6;
+      box-shadow: none;
+    }
+    body.dark .add-alarm-btn {
+      background-color: var(--accent-dark);
+      box-shadow: 0 0 14px var(--accent-dark);
+    }
+    body.dark .add-alarm-btn:hover:not(:disabled) {
+      background-color: #1a71d0;
+      box-shadow: 0 0 22px #66b3ff;
+    }
+
+    /* Alarm overlay */
+    .alarm-overlay {
+      position: fixed;
+      top: 0; left: 0; right: 0; bottom: 0;
+      background: var(--overlay-bg);
+      backdrop-filter: blur(5px);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      z-index: 9999;
+      color: white;
+      font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+    }
+    .alarm-overlay[hidden] {
+      display: none;
+    }
+    .alarm-overlay h1 {
+      font-size: 3rem;
+      margin-bottom: 15px;
+      text-shadow: 0 0 10px #ff4d6d;
+    }
+    .alarm-overlay p {
+      font-size: 1.5rem;
+      margin-bottom: 30px;
+    }
+    .alarm-overlay button {
+      padding: 12px 30px;
+      font-size: 1.3rem;
+      font-weight: 700;
+      background-color: #ff4d6d;
+      border: none;
+      border-radius: 14px;
+      color: white;
+      box-shadow: 0 0 16px #ff4d6d;
+      cursor: pointer;
+      transition: background-color 0.3s ease, box-shadow 0.3s ease;
+      user-select: none;
+    }
+    .alarm-overlay button:hover {
+      background-color: #ff233d;
+      box-shadow: 0 0 28px #ff233d;
+    }
+  </style>
+</head>
+<body>
+  <div class="root-container" role="main" aria-label="Clock and Alarm container">
+    <section class="clock-container">
+      <div class="analog-clock" aria-label="Analog clock" role="img">
+        <div class="hand hour" id="hour-hand"></div>
+        <div class="hand minute" id="minute-hand"></div>
+        <div class="hand second" id="second-hand"></div>
+        <div class="clock-center"></div>
+        <div class="ticks" aria-hidden="true">
+          <span style="transform: rotate(0deg) translateY(-112px)"></span>
+          <span style="transform: rotate(30deg) translateY(-112px)"></span>
+          <span style="transform: rotate(60deg) translateY(-112px)"></span>
+          <span style="transform: rotate(90deg) translateY(-112px)"></span>
+          <span style="transform: rotate(120deg) translateY(-112px)"></span>
+          <span style="transform: rotate(150deg) translateY(-112px)"></span>
+          <span style="transform: rotate(180deg) translateY(-112px)"></span>
+          <span style="transform: rotate(210deg) translateY(-112px)"></span>
+          <span style="transform: rotate(240deg) translateY(-112px)"></span>
+          <span style="transform: rotate(270deg) translateY(-112px)"></span>
+          <span style="transform: rotate(300deg) translateY(-112px)"></span>
+          <span style="transform: rotate(330deg) translateY(-112px)"></span>
+        </div>
+      </div>
+
+      <div class="digital-clock" aria-label="Digital clock" role="timer" id="digital-clock">
+        00:00:00
+      </div>
+
+      <div class="date-display" id="date-display" aria-live="polite" aria-atomic="true"></div>
+
+      <div class="mode-container">
+        <label for="mode-toggle">Dark Mode</label>
+        <label class="switch" aria-label="Toggle dark mode">
+          <input type="checkbox" id="mode-toggle" aria-checked="false" />
+          <span class="slider"></span>
+        </label>
+      </div>
+
+      <div class="volume-container">
+        <label for="volume-slider">Volume</label>
+        <input
+          type="range"
+          min="0"
+          max="1"
+          step="0.01"
+          value="0.1"
+          id="volume-slider"
+          class="volume-slider"
+          aria-label="Tick sound volume"
+        />
+      </div>
+    </section>
+
+    <section class="alarms-container" aria-label="Alarm settings">
+      <div class="alarms-header">Alarms</div>
+      <div class="alarms-list" id="alarms-list" tabindex="0" aria-live="polite" aria-relevant="additions removals"></div>
+
+      <form id="add-alarm-form" class="add-alarm-container" aria-label="Add new alarm">
+        <input
+          type="time"
+          id="alarm-time-input"
+          class="time-input"
+          required
+          aria-required="true"
+          aria-label="Alarm time"
+        />
+
+        <fieldset class="days-input" aria-label="Select days for alarm">
+          <label class="day-label"><input type="checkbox" name="day" value="0" />Sun</label>
+          <label class="day-label"><input type="checkbox" name="day" value="1" />Mon</label>
+          <label class="day-label"><input type="checkbox" name="day" value="2" />Tue</label>
+          <label class="day-label"><input type="checkbox" name="day" value="3" />Wed</label>
+          <label class="day-label"><input type="checkbox" name="day" value="4" />Thu</label>
+          <label class="day-label"><input type="checkbox" name="day" value="5" />Fri</label>
+          <label class="day-label"><input type="checkbox" name="day" value="6" />Sat</label>
+        </fieldset>
+
+        <select id="sound-select" class="sound-select" aria-label="Select alarm sound">
+          <option value="beep">Beep</option>
+          <option value="chime">Chime</option>
+          <option value="ring">Ring</option>
+        </select>
+
+        <button type="submit" class="add-alarm-btn" aria-label="Add alarm">Add</button>
+      </form>
+    </section>
+  </div>
+
+  <div id="alarm-overlay" class="alarm-overlay" role="alertdialog" aria-live="assertive" aria-modal="true" hidden>
+    <h1 id="alarm-time"></h1>
+    <p id="alarm-sound-name"></p>
+    <button id="dismiss-alarm-btn">Dismiss</button>
+  </div>
+
+  <script>
+    // Helper to compare two arrays for equality after sorting, without mutating originals
+    function arraysEqual(a, b) {
+      if (a.length !== b.length) return false;
+      const aSorted = [...a].sort();
+      const bSorted = [...b].sort();
+      return aSorted.every((val, index) => val === bSorted[index]);
+    }
+
+    // Clock & ticking sound setup
+    const hourHand = document.getElementById('hour-hand');
+    const minuteHand = document.getElementById('minute-hand');
+    const secondHand = document.getElementById('second-hand');
+    const digitalClock = document.getElementById('digital-clock');
+    const modeToggle = document.getElementById('mode-toggle');
+    const volumeSlider = document.getElementById('volume-slider');
+    const dateDisplay = document.getElementById('date-display');
+    const body = document.body;
+
+    const alarmOverlay = document.getElementById('alarm-overlay');
+    const alarmTimeDisplay = document.getElementById('alarm-time');
+    const alarmSoundNameDisplay = document.getElementById('alarm-sound-name');
+    const dismissAlarmBtn = document.getElementById('dismiss-alarm-btn');
+
+    const AudioContext = window.AudioContext || window.webkitAudioContext;
+    const audioCtx = new AudioContext();
+
+    let volume = parseFloat(volumeSlider.value);
+
+    function playBeepSound() {
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      osc.type = 'square';
+      osc.frequency.setValueAtTime(1200, audioCtx.currentTime);
+      gain.gain.setValueAtTime(volume, audioCtx.currentTime);
+      osc.connect(gain);
+      gain.connect(audioCtx.destination);
+      osc.start();
+      osc.stop(audioCtx.currentTime + 0.15);
+      gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 0.15);
+    }
+
+    function playChimeSound() {
+      const osc1 = audioCtx.createOscillator();
+      const osc2 = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+
+      osc1.type = 'sine';
+      osc2.type = 'sine';
+
+      osc1.frequency.setValueAtTime(440, audioCtx.currentTime);
+      osc2.frequency.setValueAtTime(660, audioCtx.currentTime + 0.05);
+
+      gain.gain.setValueAtTime(volume * 0.8, audioCtx.currentTime);
+
+      osc1.connect(gain);
+      osc2.connect(gain);
+      gain.connect(audioCtx.destination);
+
+      osc1.start();
+      osc2.start(audioCtx.currentTime + 0.05);
+
+      osc1.stop(audioCtx.currentTime + 0.4);
+      osc2.stop(audioCtx.currentTime + 0.45);
+
+      gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 0.45);
+    }
+
+    function playRingSound() {
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      osc.type = 'triangle';
+      osc.frequency.setValueAtTime(800, audioCtx.currentTime);
+      gain.gain.setValueAtTime(volume, audioCtx.currentTime);
+      osc.connect(gain);
+      gain.connect(audioCtx.destination);
+      osc.frequency.linearRampToValueAtTime(400, audioCtx.currentTime + 0.3);
+      osc.start();
+      osc.stop(audioCtx.currentTime + 0.3);
+      gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 0.3);
+    }
+
+    const alarmsSounds = {
+      beep: playBeepSound,
+      chime: playChimeSound,
+      ring: playRingSound,
+    };
+
+    // Tick click sound
+    function playClick() {
+      const oscillator = audioCtx.createOscillator();
+      const gainNode = audioCtx.createGain();
+      oscillator.type = 'square';
+      oscillator.frequency.setValueAtTime(1000, audioCtx.currentTime);
+      gainNode.gain.setValueAtTime(volume, audioCtx.currentTime);
+      oscillator.connect(gainNode);
+      gainNode.connect(audioCtx.destination);
+      oscillator.start();
+      oscillator.stop(audioCtx.currentTime + 0.03);
+    }
+
+    volumeSlider.addEventListener('input', (e) => {
+      volume = parseFloat(e.target.value);
+    });
+
+    function updateDateDisplay() {
+      const now = new Date();
+      const options = { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' };
+      dateDisplay.textContent = now.toLocaleDateString(undefined, options);
+    }
+    updateDateDisplay();
+
+    let lastSecond = null;
+    function updateClock() {
+      const now = new Date();
+
+      const seconds = now.getSeconds();
+      const minutes = now.getMinutes();
+      const hours = now.getHours() % 12 + minutes / 60;
+
+      const secondDeg = seconds * 6;
+      const minuteDeg = minutes * 6 + seconds * 0.1;
+      const hourDeg = hours * 30 + minutes * 0.5;
+
+      secondHand.style.transform = `translateX(-50%) rotate(${secondDeg}deg)`;
+      minuteHand.style.transform = `translateX(-50%) rotate(${minuteDeg}deg)`;
+      hourHand.style.transform = `translateX(-50%) rotate(${hourDeg}deg)`;
+
+      const hh = now.getHours().toString().padStart(2, '0');
+      const mm = minutes.toString().padStart(2, '0');
+      const ss = seconds.toString().padStart(2, '0');
+
+      digitalClock.textContent = `${hh}:${mm}:${ss}`;
+
+      if (seconds !== lastSecond) {
+        lastSecond = seconds;
+        if (audioCtx.state === 'suspended') {
+          audioCtx.resume().then(() => playClick());
+        } else {
+          playClick();
+        }
+      }
+
+      checkAlarms(now);
+    }
+
+    updateClock();
+    setInterval(() => {
+      updateClock();
+      updateDateDisplay();
+    }, 1000);
+
+    // Dark mode toggle
+    function setMode(dark) {
+      if (dark) {
+        body.classList.add('dark');
+        modeToggle.checked = true;
+        modeToggle.setAttribute('aria-checked', 'true');
+        localStorage.setItem('darkMode', 'true');
+      } else {
+        body.classList.remove('dark');
+        modeToggle.checked = false;
+        modeToggle.setAttribute('aria-checked', 'false');
+        localStorage.setItem('darkMode', 'false');
+      }
+    }
+
+    modeToggle.addEventListener('change', e => setMode(e.target.checked));
+    const storedMode = localStorage.getItem('darkMode');
+    setMode(storedMode === 'true');
+
+    // Alarm widget logic
+
+    function loadAlarms() {
+      return JSON.parse(localStorage.getItem('alarms') || '[]');
+    }
+    function saveAlarms(alarms) {
+      localStorage.setItem('alarms', JSON.stringify(alarms));
+    }
+
+    function renderAlarms() {
+      const alarms = loadAlarms();
+      const container = document.getElementById('alarms-list');
+      container.innerHTML = '';
+
+      if (alarms.length === 0) {
+        container.textContent = 'No alarms set.';
+        return;
+      }
+
+      alarms.forEach((alarm, index) => {
+        const item = document.createElement('div');
+        item.className = 'alarm-item';
+
+        const timeSpan = document.createElement('span');
+        timeSpan.className = 'alarm-time';
+        timeSpan.textContent = alarm.time;
+
+        const daysSpan = document.createElement('span');
+        daysSpan.className = 'alarm-days';
+        const daysLabels = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+        const activeDays = alarm.days.map(d => daysLabels[d]).join(', ');
+        daysSpan.textContent = activeDays || 'No days selected';
+        daysSpan.title = 'Days alarm will ring';
+
+        const toggleLabel = document.createElement('label');
+        toggleLabel.className = 'alarm-toggle';
+        toggleLabel.setAttribute('aria-label', `Toggle alarm at ${alarm.time}`);
+
+        const toggleInput = document.createElement('input');
+        toggleInput.type = 'checkbox';
+        toggleInput.checked = alarm.enabled;
+        toggleInput.addEventListener('change', () => {
+          alarms[index].enabled = toggleInput.checked;
+          saveAlarms(alarms);
+        });
+
+        const toggleSlider = document.createElement('span');
+        toggleSlider.className = 'alarm-toggle-slider';
+
+        toggleLabel.appendChild(toggleInput);
+        toggleLabel.appendChild(toggleSlider);
+
+        const deleteBtn = document.createElement('button');
+        deleteBtn.className = 'alarm-delete-btn';
+        deleteBtn.setAttribute('aria-label', `Delete alarm at ${alarm.time}`);
+        deleteBtn.innerHTML = '&times;';
+        deleteBtn.addEventListener('click', () => {
+          alarms.splice(index, 1);
+          saveAlarms(alarms);
+          renderAlarms();
+        });
+
+        item.appendChild(timeSpan);
+        item.appendChild(daysSpan);
+        item.appendChild(toggleLabel);
+        item.appendChild(deleteBtn);
+
+        container.appendChild(item);
+      });
+    }
+
+    let currentAlarmAudio = null;
+
+    const addAlarmForm = document.getElementById('add-alarm-form');
+    const alarmTimeInput = document.getElementById('alarm-time-input');
+    const soundSelect = document.getElementById('sound-select');
+    const daysFieldset = addAlarmForm.querySelector('.days-input');
+
+    addAlarmForm.addEventListener('submit', (e) => {
+      e.preventDefault();
+      const time = alarmTimeInput.value;
+      if (!time) return;
+
+      const selectedDays = [...daysFieldset.querySelectorAll('input[type="checkbox"]')]
+        .filter(cb => cb.checked)
+        .map(cb => parseInt(cb.value, 10));
+      if (selectedDays.length === 0) {
+        alert('Please select at least one day for the alarm.');
+        return;
+      }
+
+      const alarms = loadAlarms();
+      if (alarms.some(a => a.time === time && arraysEqual(a.days, selectedDays))) {
+        alert('Alarm for this time and days already exists.');
+        return;
+      }
+
+      alarms.push({ time, enabled: true, days: selectedDays, sound: soundSelect.value });
+      saveAlarms(alarms);
+      renderAlarms();
+      addAlarmForm.reset();
+    });
+
+    function dismissAlarm() {
+      if (currentAlarmAudio) {
+        try {
+          currentAlarmAudio.pause();
+          currentAlarmAudio.currentTime = 0;
+        } catch {}
+        currentAlarmAudio = null;
+      }
+      alarmOverlay.hidden = true;
+    }
+
+    dismissAlarmBtn.addEventListener('click', dismissAlarm);
+
+    function checkAlarms(now) {
+      if (!alarmOverlay.hidden) return;
+
+      const alarms = loadAlarms();
+      const currDay = now.getDay();
+      const currHours = now.getHours().toString().padStart(2, '0');
+      const currMinutes = now.getMinutes().toString().padStart(2, '0');
+      const currTime = `${currHours}:${currMinutes}`;
+      const currSecond = now.getSeconds();
+      if (currSecond !== 0) return;
+
+      for (let alarm of alarms) {
+        if (!alarm.enabled) continue;
+        if (!alarm.days.includes(currDay)) continue;
+        if (alarm.time !== currTime) continue;
+
+        showAlarm(alarm);
+        break;
+      }
+    }
+
+    async function showAlarm(alarm) {
+      alarmTimeDisplay.textContent = alarm.time;
+      alarmSoundNameDisplay.textContent = `Sound: ${alarm.sound.charAt(0).toUpperCase() + alarm.sound.slice(1)}`;
+      alarmOverlay.hidden = false;
+
+      if (currentAlarmAudio) {
+        try {
+          currentAlarmAudio.pause();
+          currentAlarmAudio.currentTime = 0;
+        } catch {}
+        currentAlarmAudio = null;
+      }
+
+      const playSoundFn = alarmsSounds[alarm.sound] || alarmsSounds['beep'];
+
+      playSoundFn();
+      const intervalId = setInterval(() => {
+        playSoundFn();
+      }, 1000);
+
+      currentAlarmAudio = {
+        pause() {
+          clearInterval(intervalId);
+        }
+      };
+      currentAlarmAudio.currentTime = 0;
+    }
+
+  </script>
+</body>
+</html>
+
